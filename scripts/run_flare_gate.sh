@@ -1,0 +1,57 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
+BUILD_DIR="${FLARE_BUILD_DIR:-$ROOT/build/flare-gate}"
+
+SLIPSTREAM_SHARED_ROOT="${SLIPSTREAM_SHARED_ROOT:-$ROOT/../slipstream-shared}"
+SLIPSTREAM_FLARE_KERNEL_ROOT="${SLIPSTREAM_FLARE_KERNEL_ROOT:-$ROOT/../flare_kernel}"
+SLIPSTREAM_FLARE_SDK_ROOT="${SLIPSTREAM_FLARE_SDK_ROOT:-$ROOT/../flare_sdk}"
+SLIPSTREAM_EXECUTION_OB_ROOT="${SLIPSTREAM_EXECUTION_OB_ROOT:-$ROOT/../execution_ob}"
+SLIPSTREAM_RISK_CONTROL_ROOT="${SLIPSTREAM_RISK_CONTROL_ROOT:-$ROOT/../risk_control}"
+SLIPSTREAM_MARKETDATA_OB_ROOT="${SLIPSTREAM_MARKETDATA_OB_ROOT:-$ROOT/../marketdata_ob}"
+
+for dep in \
+  "$SLIPSTREAM_SHARED_ROOT:slipstream-shared" \
+  "$SLIPSTREAM_FLARE_KERNEL_ROOT:flare_kernel" \
+  "$SLIPSTREAM_FLARE_SDK_ROOT:flare_sdk" \
+  "$SLIPSTREAM_EXECUTION_OB_ROOT:execution_ob" \
+  "$SLIPSTREAM_RISK_CONTROL_ROOT:risk_control" \
+  "$SLIPSTREAM_MARKETDATA_OB_ROOT:marketdata_ob"
+do
+  path="${dep%%:*}"
+  name="${dep##*:}"
+  if [[ ! -f "$path/CMakeLists.txt" ]]; then
+    echo "[run_flare_gate] $name not found at $path" >&2
+    exit 1
+  fi
+done
+
+if [[ -z "${VCPKG_ROOT:-}" || ! -x "$VCPKG_ROOT/vcpkg" ]]; then
+  echo "[run_flare_gate] VCPKG_ROOT not set or vcpkg missing" >&2
+  exit 1
+fi
+
+mkdir -p "$BUILD_DIR"
+cmake -S "$ROOT" -B "$BUILD_DIR" \
+  -DCMAKE_BUILD_TYPE=Release \
+  -DCMAKE_TOOLCHAIN_FILE="$VCPKG_ROOT/scripts/buildsystems/vcpkg.cmake" \
+  -DVCPKG_MANIFEST_MODE=ON \
+  -DVCPKG_INSTALLED_DIR="$BUILD_DIR/vcpkg_installed" \
+  -DSLIPSTREAM_SHARED_ROOT="$SLIPSTREAM_SHARED_ROOT" \
+  -DSLIPSTREAM_FLARE_KERNEL_ROOT="$SLIPSTREAM_FLARE_KERNEL_ROOT" \
+  -DSLIPSTREAM_FLARE_SDK_ROOT="$SLIPSTREAM_FLARE_SDK_ROOT" \
+  -DSLIPSTREAM_EXECUTION_OB_ROOT="$SLIPSTREAM_EXECUTION_OB_ROOT" \
+  -DSLIPSTREAM_RISK_CONTROL_ROOT="$SLIPSTREAM_RISK_CONTROL_ROOT" \
+  -DSLIPSTREAM_MARKETDATA_OB_ROOT="$SLIPSTREAM_MARKETDATA_OB_ROOT" \
+  -DSLIPSTREAM_SHARED_BUILD_TESTS=OFF \
+  -DEXECUTION_OB_BUILD_TESTS=OFF \
+  -DRISK_CONTROL_BUILD_TESTS=OFF \
+  -DMARKETDATA_OB_BUILD_TESTS=OFF \
+  -DFLARE_SDK_BUILD_TESTS=OFF \
+  -DFLARE_KERNEL_BUILD_TESTS=OFF \
+  -DFLARE_BUILD_TESTS=ON
+
+cmake --build "$BUILD_DIR" -j"$(nproc)"
+ctest --test-dir "$BUILD_DIR" --output-on-failure

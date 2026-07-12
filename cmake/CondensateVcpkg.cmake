@@ -1,0 +1,17 @@
+# Auto-detect vcpkg toolchain when CMAKE_TOOLCHAIN_FILE is unset.
+if(NOT DEFINED CMAKE_TOOLCHAIN_FILE)
+  set(_condensate_vcpkg_root "")
+  if(DEFINED ENV{VCPKG_ROOT} AND NOT "$ENV{VCPKG_ROOT}" STREQUAL "")
+    get_filename_component(_condensate_vcpkg_root "$ENV{VCPKG_ROOT}" ABSOLUTE)
+  elseif(EXISTS "${CMAKE_CURRENT_LIST_DIR}/../../vcpkg/scripts/buildsystems/vcpkg.cmake")
+    get_filename_component(_condensate_vcpkg_root "${CMAKE_CURRENT_LIST_DIR}/../../vcpkg" ABSOLUTE)
+  elseif(EXISTS "${CMAKE_CURRENT_LIST_DIR}/../../../vcpkg/scripts/buildsystems/vcpkg.cmake")
+    get_filename_component(_condensate_vcpkg_root "${CMAKE_CURRENT_LIST_DIR}/../../../vcpkg" ABSOLUTE)
+  endif()
+  if(NOT _condensate_vcpkg_root STREQUAL "")
+    set(CMAKE_TOOLCHAIN_FILE "${_condensate_vcpkg_root}/scripts/buildsystems/vcpkg.cmake"
+        CACHE FILEPATH "vcpkg toolchain file")
+    message(STATUS "Condensate: using vcpkg toolchain at ${_condensate_vcpkg_root}")
+  endif()
+  unset(_condensate_vcpkg_root)
+endif()
