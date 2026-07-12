@@ -13,13 +13,102 @@ concurrency:
 permissions:
   contents: read
 
+env:
+  VCPKG_ROOT: ${{ github.workspace }}/vcpkg
+  VCPKG_DEFAULT_BINARY_CACHE: ${{ github.workspace }}/.vcpkg-binary-cache
+  SLIPSTREAM_SHARED_ROOT: ${{ github.workspace }}/slipstream-shared
+  SLIPSTREAM_FLARE_KERNEL_ROOT: ${{ github.workspace }}/flare_kernel
+  SLIPSTREAM_FLARE_SDK_ROOT: ${{ github.workspace }}/flare_sdk
+  SLIPSTREAM_EXECUTION_OB_ROOT: ${{ github.workspace }}/execution_ob
+  SLIPSTREAM_RISK_CONTROL_ROOT: ${{ github.workspace }}/risk_control
+  SLIPSTREAM_MARKETDATA_OB_ROOT: ${{ github.workspace }}/marketdata_ob
+
 jobs:
-  smoke:
+  build_and_test:
     runs-on: ubicloud-standard-2-ubuntu-2404
     steps:
       - uses: actions/checkout@v4
-      - name: Docs smoke
-        run: |
-          test -s README.md
-          echo "CI on Ubicloud OK"
 
+      - name: Checkout slipstream-shared
+        uses: actions/checkout@v4
+        with:
+          repository: mlukerbrown/slipstream-shared
+          path: slipstream-shared
+          ref: main
+          token: ${{ secrets.GH_PAT || github.token }}
+
+      - name: Checkout flare_kernel
+        uses: actions/checkout@v4
+        with:
+          repository: mlukerbrown/flare_kernel
+          path: flare_kernel
+          ref: main
+          token: ${{ secrets.GH_PAT || github.token }}
+
+      - name: Checkout flare_sdk
+        uses: actions/checkout@v4
+        with:
+          repository: mlukerbrown/flare_sdk
+          path: flare_sdk
+          ref: main
+          token: ${{ secrets.GH_PAT || github.token }}
+
+      - name: Checkout execution_ob
+        uses: actions/checkout@v4
+        with:
+          repository: mlukerbrown/execution_ob
+          path: execution_ob
+          ref: main
+          token: ${{ secrets.GH_PAT || github.token }}
+
+      - name: Checkout risk_control
+        uses: actions/checkout@v4
+        with:
+          repository: mlukerbrown/risk_control
+          path: risk_control
+          ref: main
+          token: ${{ secrets.GH_PAT || github.token }}
+
+      - name: Checkout marketdata_ob
+        uses: actions/checkout@v4
+        with:
+          repository: mlukerbrown/marketdata_ob
+          path: marketdata_ob
+          ref: main
+          token: ${{ secrets.GH_PAT || github.token }}
+
+      - name: Compute vcpkg cache key
+        id: vcpkg_key
+        run: echo "hash=$(sha256sum vcpkg.json | awk '{print $1}' | cut -c1-16)" >> "$GITHUB_OUTPUT"
+
+      - name: Cache vcpkg
+        uses: actions/cache@v4
+        with:
+          path: |
+            vcpkg
+            .vcpkg-binary-cache
+            build/flare-gate/vcpkg_installed
+          key: flare-vcpkg-${{ runner.os }}-${{ steps.vcpkg_key.outputs.hash }}-v1
+          restore-keys: |
+            flare-vcpkg-${{ runner.os }}-
+
+      - name: Install deps
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends cmake g++ git make pkg-config
+
+      - name: Bootstrap vcpkg
+        run: |
+          mkdir -p "${VCPKG_DEFAULT_BINARY_CACHE}"
+          if [[ ! -x vcpkg/vcpkg ]]; then
+            rm -rf vcpkg
+            git clone --depth 1 https://github.com/microsoft/vcpkg.git vcpkg
+            ./vcpkg/bootstrap-vcpkg.sh -disableMetrics
+          fi
+
+      - name: Run gate
+        run: |
+          mkdir -p "${VCPKG_DEFAULT_BINARY_CACHE}"
+          chmod +x scripts/run_flare_gate.sh
+          FLARE_BUILD_DIR="$GITHUB_WORKSPACE/build/flare-gate" \
+            ./scripts/run_flare_gate.sh

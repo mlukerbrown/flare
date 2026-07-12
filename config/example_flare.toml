@@ -1,0 +1,9 @@
+[flare]
+algo_workers = 2
+default_algo = "passive_equal_weight"
+md_tenant = "default"
+default_symbol = "EUR/USD"
+
+[flare.venues]
+1 = 10
+2 = 11
