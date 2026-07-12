@@ -1,0 +1,48 @@
+name: Protect main
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+  pull-requests: read
+
+jobs:
+  reject-direct-push:
+    runs-on: ubicloud-standard-2-ubuntu-2404
+    steps:
+      - name: Reject commits not merged from a pull request
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const sha = context.payload.after;
+            const { data: commit } = await github.rest.repos.getCommit({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              ref: sha,
+            });
+
+            const bootstrap =
+              commit.files?.length === 1 &&
+              commit.files[0].filename === ".github/workflows/protect-main.yml" &&
+              commit.files[0].status === "added";
+            if (bootstrap) {
+              core.info("Bootstrap commit adding protect-main.yml — allowed");
+              return;
+            }
+
+            const { data: prs } =
+              await github.rest.repos.listPullRequestsAssociatedWithCommit({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                commit_sha: sha,
+              });
+
+            const fromMergedPr = prs.some((pr) => pr.merged_at !== null);
+            if (!fromMergedPr) {
+              core.setFailed(
+                "Direct pushes to main are not allowed. Open a pull request instead."
+              );
+            }
+
