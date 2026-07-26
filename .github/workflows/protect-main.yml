@@ -10,7 +10,7 @@ permissions:
 
 jobs:
   reject-direct-push:
-    runs-on: ubicloud-standard-2-ubuntu-2404
+    runs-on: ${{ vars.CI_RUNNER || 'ubicloud-standard-2-ubuntu-2404' }}
     steps:
       - name: Reject commits not merged from a pull request
         uses: actions/github-script@v7
