@@ -25,7 +25,7 @@ env:
 
 jobs:
   build_and_test:
-    runs-on: ubicloud-standard-2-ubuntu-2404
+    runs-on: ${{ vars.CI_RUNNER || 'ubicloud-standard-2-ubuntu-2404' }}
     steps:
       - uses: actions/checkout@v4
 
@@ -82,7 +82,7 @@ jobs:
         run: echo "hash=$(sha256sum vcpkg.json | awk '{print $1}' | cut -c1-16)" >> "$GITHUB_OUTPUT"
 
       - name: Cache vcpkg
-        uses: actions/cache@v4
+        uses: ubicloud/cache@v4
         with:
           path: |
             vcpkg
